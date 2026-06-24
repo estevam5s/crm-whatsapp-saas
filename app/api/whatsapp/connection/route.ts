@@ -64,7 +64,12 @@ export async function POST(req: Request) {
 
   const instanceName = `zf_${user.id.slice(0, 8)}_${Date.now().toString(36)}`
   const webhookUrl = `${siteUrl()}/api/whatsapp/webhook`
-  const result = await createInstance(evo, instanceName, webhookUrl)
+  let result: any
+  try {
+    result = await createInstance(evo, instanceName, webhookUrl)
+  } catch (e: any) {
+    return NextResponse.json({ error: `Não foi possível acessar a Evolution API (${e.message}). Verifique a URL.`, code: "GATEWAY_ERROR" }, { status: 400 })
+  }
   if (!result.ok || !result.qr) {
     return NextResponse.json({ error: result.error || "Não foi possível gerar o QR Code. Verifique a URL/key da Evolution.", code: "GATEWAY_ERROR" }, { status: 400 })
   }

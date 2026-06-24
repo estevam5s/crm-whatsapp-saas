@@ -19,6 +19,17 @@ function headers(key: string) {
   return { "Content-Type": "application/json", apikey: key }
 }
 
+// fetch com timeout (evita travar a função serverless num gateway lento/inacessível)
+async function fetchT(url: string, init: RequestInit = {}, ms = 12000): Promise<Response> {
+  const ctrl = new AbortController()
+  const t = setTimeout(() => ctrl.abort(), ms)
+  try {
+    return await fetch(url, { ...init, signal: ctrl.signal })
+  } finally {
+    clearTimeout(t)
+  }
+}
+
 // Cria (ou reaproveita) a instância e retorna o QR Code em base64.
 export async function createInstance(creds: EvoCreds, instanceName: string, webhookUrl?: string) {
   const base = creds.url.replace(/\/+$/, "")
@@ -30,7 +41,7 @@ export async function createInstance(creds: EvoCreds, instanceName: string, webh
   if (webhookUrl) {
     body.webhook = { url: webhookUrl, byEvents: false, base64: true, events: ["MESSAGES_UPSERT"] }
   }
-  const res = await fetch(`${base}/instance/create`, { method: "POST", headers: headers(creds.key), body: JSON.stringify(body) })
+  const res = await fetchT(`${base}/instance/create`, { method: "POST", headers: headers(creds.key), body: JSON.stringify(body) })
   const json = await res.json().catch(() => ({}))
   if (res.ok) {
     const qr = json?.qrcode?.base64 || null
@@ -46,7 +57,7 @@ export async function createInstance(creds: EvoCreds, instanceName: string, webh
 // Obtém o QR de uma instância existente.
 export async function connectInstance(creds: EvoCreds, instanceName: string) {
   const base = creds.url.replace(/\/+$/, "")
-  const res = await fetch(`${base}/instance/connect/${encodeURIComponent(instanceName)}`, { headers: headers(creds.key) })
+  const res = await fetchT(`${base}/instance/connect/${encodeURIComponent(instanceName)}`, { headers: headers(creds.key) })
   const json = await res.json().catch(() => ({}))
   if (!res.ok) return { ok: false, error: json?.message || `Evolution ${res.status}` }
   const qr = json?.base64 || json?.qrcode?.base64 || null
@@ -57,7 +68,7 @@ export async function connectInstance(creds: EvoCreds, instanceName: string) {
 export async function connectionState(creds: EvoCreds, instanceName: string): Promise<string> {
   const base = creds.url.replace(/\/+$/, "")
   try {
-    const res = await fetch(`${base}/instance/connectionState/${encodeURIComponent(instanceName)}`, { headers: headers(creds.key) })
+    const res = await fetchT(`${base}/instance/connectionState/${encodeURIComponent(instanceName)}`, { headers: headers(creds.key) })
     const json = await res.json().catch(() => ({}))
     return json?.instance?.state || json?.state || "close"
   } catch {
@@ -68,7 +79,7 @@ export async function connectionState(creds: EvoCreds, instanceName: string): Pr
 // Envia mensagem de texto via Evolution.
 export async function evoSendText(creds: EvoCreds, instanceName: string, number: string, text: string): Promise<string> {
   const base = creds.url.replace(/\/+$/, "")
-  const res = await fetch(`${base}/message/sendText/${encodeURIComponent(instanceName)}`, {
+  const res = await fetchT(`${base}/message/sendText/${encodeURIComponent(instanceName)}`, {
     method: "POST", headers: headers(creds.key),
     body: JSON.stringify({ number: number.replace(/\D/g, ""), text }),
   })
@@ -79,5 +90,5 @@ export async function evoSendText(creds: EvoCreds, instanceName: string, number:
 
 export async function logoutInstance(creds: EvoCreds, instanceName: string) {
   const base = creds.url.replace(/\/+$/, "")
-  try { await fetch(`${base}/instance/logout/${encodeURIComponent(instanceName)}`, { method: "DELETE", headers: headers(creds.key) }) } catch { /* noop */ }
+  try { await fetchT(`${base}/instance/logout/${encodeURIComponent(instanceName)}`, { method: "DELETE", headers: headers(creds.key) }) } catch { /* noop */ }
 }
