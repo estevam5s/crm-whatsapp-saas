@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase"
 import { getUserFromRequest } from "@/lib/saas"
 import { resolveCreds, sendText } from "@/lib/whatsapp"
+import { evoSendText } from "@/lib/evolution"
 
 export const dynamic = "force-dynamic"
 
@@ -20,27 +21,32 @@ export async function POST(req: Request) {
   const to = contact?.wa_id || contact?.phone
   if (!to) return NextResponse.json({ error: "Contato sem número" }, { status: 400 })
 
-  // credenciais da conexão (ou env global)
+  // dados da conexão
   let conn: any = null
   if (conv.connection_id) {
-    const { data } = await db.from("wa_connections").select("phone_number_id,cloud_token,status").eq("id", conv.connection_id).maybeSingle()
+    const { data } = await db.from("wa_connections").select("channel,phone_number_id,cloud_token,session,status").eq("id", conv.connection_id).maybeSingle()
     conn = data
   }
-  const creds = resolveCreds(conn)
 
   let waMsgId = ""
   let status = "sent"
   let warn: string | undefined
-  if (creds) {
+
+  const session: any = conn?.session || {}
+  if (conn?.channel === "qr" && session.provider === "evolution") {
+    // envio via gateway Evolution (conexão por QR)
     try {
-      waMsgId = await sendText(creds, to, body)
-    } catch (e: any) {
-      status = "failed"
-      warn = e.message
-    }
+      waMsgId = await evoSendText({ url: session.url, key: session.key }, session.instance, to, body)
+    } catch (e: any) { status = "failed"; warn = e.message }
   } else {
-    // sem credenciais Cloud API configuradas: grava como enviada localmente (modo demonstração)
-    warn = "Conexão sem WhatsApp Cloud API configurado — mensagem registrada, mas não enviada de fato."
+    // envio via WhatsApp Cloud API (oficial)
+    const creds = resolveCreds(conn)
+    if (creds) {
+      try { waMsgId = await sendText(creds, to, body) }
+      catch (e: any) { status = "failed"; warn = e.message }
+    } else {
+      warn = "Conexão sem WhatsApp configurado — mensagem registrada, mas não enviada de fato."
+    }
   }
 
   // grava a mensagem de saída

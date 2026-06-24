@@ -15,11 +15,64 @@ export async function GET(req: Request) {
   return new NextResponse("forbidden", { status: 403 })
 }
 
-// Recebe mensagens da Meta e grava como conversa/mensagem/contato/lead
+// grava uma mensagem recebida (contato + conversa + mensagem + captura de lead)
+async function ingestInbound(db: any, ownerId: string, connId: string | null, waId: string, name: string, text: string, waMsgId?: string) {
+  const { data: contact } = await db.from("contacts").upsert(
+    { user_id: ownerId, wa_id: waId, name: name || waId, phone: waId, updated_at: new Date().toISOString() },
+    { onConflict: "user_id,wa_id" }
+  ).select("id,name").single()
+  if (!contact) return
+
+  let convId: string | undefined
+  const { data: existing } = await db.from("conversations").select("id").eq("user_id", ownerId).eq("contact_id", contact.id).maybeSingle()
+  if (existing) {
+    convId = existing.id
+    await db.from("conversations").update({ last_message: text, last_message_at: new Date().toISOString(), unread: 1 }).eq("id", convId)
+  } else {
+    const { data: nc } = await db.from("conversations").insert({
+      user_id: ownerId, contact_id: contact.id, connection_id: connId,
+      last_message: text, last_message_at: new Date().toISOString(), unread: 1,
+    }).select("id").single()
+    convId = nc?.id
+  }
+  if (convId) {
+    await db.from("messages").insert({ user_id: ownerId, conversation_id: convId, direction: "in", body: text, wa_message_id: waMsgId, status: "delivered" })
+  }
+  const { data: lead } = await db.from("leads").select("id").eq("user_id", ownerId).eq("contact_id", contact.id).maybeSingle()
+  if (!lead) {
+    await db.from("leads").insert({ user_id: ownerId, contact_id: contact.id, conversation_id: convId, name: name || waId, phone: waId, stage: "novo" })
+  }
+}
+
+// Recebe mensagens (Meta Cloud API ou Evolution API) e grava no CRM
 export async function POST(req: Request) {
   let payload: any
   try { payload = await req.json() } catch { return NextResponse.json({ ok: true }) }
   const db = createAdminClient()
+
+  // ── Evolution API: { event: "messages.upsert", instance, data: {...} } ──
+  if (payload?.event && (payload?.instance || payload?.data)) {
+    try {
+      const evt = String(payload.event).toLowerCase().replace(/\./g, "_")
+      if (evt === "messages_upsert") {
+        const instance = payload.instance
+        const { data: conn } = await db.from("wa_connections").select("id,user_id").eq("qr_token", instance).maybeSingle()
+        if (conn) {
+          const items = Array.isArray(payload.data) ? payload.data : [payload.data]
+          for (const m of items) {
+            const key = m?.key || {}
+            if (key.fromMe) continue
+            const jid = key.remoteJid || ""
+            if (!jid || jid.endsWith("@g.us")) continue // ignora grupos
+            const waId = jid.split("@")[0]
+            const text = m?.message?.conversation || m?.message?.extendedTextMessage?.text || m?.message?.imageMessage?.caption || `[${m?.messageType || "mensagem"}]`
+            await ingestInbound(db, conn.user_id, conn.id, waId, m?.pushName || waId, text, key.id)
+          }
+        }
+      }
+    } catch { /* noop */ }
+    return NextResponse.json({ received: true })
+  }
 
   try {
     const entries = payload?.entry || []

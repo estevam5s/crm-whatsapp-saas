@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server"
-import QRCode from "qrcode"
 import { createAdminClient } from "@/lib/supabase"
 import { getUserFromRequest, getAccessForUser, siteUrl } from "@/lib/saas"
 import { resolveCreds, checkCreds } from "@/lib/whatsapp"
+import { envEvolution, createInstance, EvoCreds } from "@/lib/evolution"
 
 export const dynamic = "force-dynamic"
 
@@ -51,16 +51,31 @@ export async function POST(req: Request) {
     return NextResponse.json({ connection: data, message: "WhatsApp conectado via API oficial." })
   }
 
-  // canal QR — gera token de pareamento e QR (requer worker externo p/ pareamento real)
-  const qrToken = crypto.randomUUID()
-  const pairUrl = `${siteUrl()}/api/whatsapp/pair/${qrToken}`
-  const qrDataUrl = await QRCode.toDataURL(pairUrl, { width: 300, margin: 1, color: { dark: "#0a080f", light: "#ffffff" } })
+  // canal QR — via gateway Evolution API (QR real do WhatsApp)
+  const evo: EvoCreds | null = (body.evolution_url && body.evolution_key)
+    ? { url: String(body.evolution_url).replace(/\/+$/, ""), key: String(body.evolution_key) }
+    : envEvolution()
+  if (!evo) {
+    return NextResponse.json({
+      error: "Para conectar por QR Code, informe a URL e a API key da sua instância Evolution API.",
+      code: "NO_GATEWAY",
+    }, { status: 400 })
+  }
+
+  const instanceName = `zf_${user.id.slice(0, 8)}_${Date.now().toString(36)}`
+  const webhookUrl = `${siteUrl()}/api/whatsapp/webhook`
+  const result = await createInstance(evo, instanceName, webhookUrl)
+  if (!result.ok || !result.qr) {
+    return NextResponse.json({ error: result.error || "Não foi possível gerar o QR Code. Verifique a URL/key da Evolution.", code: "GATEWAY_ERROR" }, { status: 400 })
+  }
+
   const { data, error } = await db.from("wa_connections").insert({
     user_id: user.id, label: body.label || "Meu WhatsApp", channel: "qr",
-    status: "pending", qr_token: qrToken,
-  }).select("id,label,channel,status,qr_token").single()
+    status: "pending", qr_token: instanceName,
+    session: { provider: "evolution", url: evo.url, key: evo.key, instance: instanceName },
+  }).select("id,label,channel,status").single()
   if (error) return NextResponse.json({ error: error.message }, { status: 400 })
-  return NextResponse.json({ connection: data, qr: qrDataUrl, pair_url: pairUrl })
+  return NextResponse.json({ connection: data, qr: result.qr, instance: instanceName })
 }
 
 // DELETE — remove conexão
