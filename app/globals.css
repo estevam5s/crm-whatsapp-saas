@@ -1,0 +1,39 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-faint: rgba(0, 0, 0, 0.02);
+  --bg-subtle: rgba(0, 0, 0, 0.05);
+  --bg-hover: rgba(0, 0, 0, 0.08);
+  --border-primary: rgba(0, 0, 0, 0.15);
+  --border-secondary: rgba(0, 0, 0, 0.05);
+}
+
+body {
+  background-color: #ffffff;
+  color: #0a080f;
+}
+
+@layer base {
+  .border-secondary { border-color: var(--border-secondary); }
+  .border-primary { border-color: var(--border-primary); }
+  .bg-faint { background-color: var(--bg-faint); }
+  .bg-subtle { background-color: var(--bg-subtle); }
+}
+
+@layer components {
+  .inp {
+    @apply w-full px-3 py-2.5 rounded-md text-sm text-text-primary placeholder-text-tertiary outline-none transition;
+    background-color: var(--bg-subtle);
+    border: 1px solid var(--border-primary);
+  }
+  .inp:focus {
+    border-color: #7d2dae;
+    box-shadow: 0 0 0 2px rgba(125, 45, 174, 0.2);
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 bg-brand-primary text-on-brand font-ui font-medium rounded-md transition;
+  }
+  .btn-primary:hover { background-color: #671b95; }
+}
