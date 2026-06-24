@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { useRouter, usePathname } from "next/navigation"
 import Link from "next/link"
-import { useAuth, authFetch } from "@/contexts/auth-context"
+import { useAuth } from "@/contexts/auth-context"
 import {
   LayoutDashboard, MessageCircle, KanbanSquare, Link2, Megaphone, Users,
   CreditCard, Shield, LogOut, Loader2, Menu, X,
@@ -18,11 +18,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!loading && !user) router.replace("/login?next=" + encodeURIComponent(pathname))
   }, [loading, user, router, pathname])
-
-  // semeia dados de demonstração na primeira entrada
-  useEffect(() => {
-    if (user) authFetch("/api/seed-demo", { method: "POST" }).catch(() => {})
-  }, [user])
 
   if (loading || !user) {
     return <div className="min-h-screen bg-surface-bg grid place-items-center"><Loader2 className="size-6 text-brand-primary animate-spin" /></div>
@@ -39,7 +34,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     ...(isAdmin ? [{ href: "/app/admin", label: "Admin", icon: Shield }] : []),
   ]
 
-  const planLabel = sub?.trial_active ? "Teste Pro" : (sub?.plan?.name || "Inicial")
+  const planLabel = isAdmin ? "Enterprise" : sub?.trial_active ? "Teste Pro" : (sub?.plan?.name || "Inicial")
 
   return (
     <div className="min-h-screen bg-brand-tertiary/40 flex">
@@ -62,7 +57,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           })}
         </nav>
         <div className="p-3 border-t border-secondary">
-          {sub?.trial_active && (
+          {sub?.trial_active && !isAdmin && (
             <div className="mb-2 rounded-lg bg-brand-tertiary border border-brand-primary/20 px-3 py-2">
               <p className="text-xs text-brand-primary font-medium">Teste Pro ativo</p>
               <Link href="/app/billing" className="text-[11px] text-brand-primary hover:underline">Assinar para manter →</Link>

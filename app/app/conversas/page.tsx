@@ -1,8 +1,9 @@
 "use client"
 
 import { useEffect, useRef, useState, useCallback } from "react"
+import Link from "next/link"
 import { authFetch } from "@/contexts/auth-context"
-import { Search, Send, Loader2, MessageCircle, Check, CheckCheck } from "lucide-react"
+import { Search, Send, Loader2, MessageCircle, Check, CheckCheck, Link2 } from "lucide-react"
 
 type Conv = { id: string; last_message: string; last_message_at: string; unread: number; contact: { name: string; phone: string; wa_id: string } }
 type Msg = { id: string; direction: "in" | "out"; body: string; status: string; created_at: string }
@@ -15,11 +16,13 @@ export default function ConversasPage() {
   const [sending, setSending] = useState(false)
   const [search, setSearch] = useState("")
   const [loading, setLoading] = useState(true)
+  const [connected, setConnected] = useState(false)
   const endRef = useRef<HTMLDivElement>(null)
 
   const loadConvs = useCallback(async () => {
-    const r = await authFetch("/api/conversations")
-    if (r.ok) setConvs((await r.json()).conversations || [])
+    const [rc, rconn] = await Promise.all([authFetch("/api/conversations"), authFetch("/api/whatsapp/connection")])
+    if (rc.ok) setConvs((await rc.json()).conversations || [])
+    if (rconn.ok) { const d = await rconn.json(); setConnected((d.connections || []).some((c: any) => c.status === "connected")) }
     setLoading(false)
   }, [])
   useEffect(() => { loadConvs() }, [loadConvs])
@@ -60,7 +63,11 @@ export default function ConversasPage() {
           {loading ? (
             <div className="grid place-items-center py-20"><Loader2 className="size-5 text-brand-primary animate-spin" /></div>
           ) : filtered.length === 0 ? (
-            <p className="text-sm text-text-tertiary text-center py-10 px-4">Nenhuma conversa. Conecte o WhatsApp para receber mensagens.</p>
+            <div className="text-center py-10 px-4">
+              <div className="size-12 rounded-xl bg-brand-tertiary grid place-items-center mx-auto mb-3"><MessageCircle className="size-6 text-brand-primary" /></div>
+              <p className="text-sm text-text-secondary">{connected ? "Nenhuma conversa ainda." : "Conecte seu WhatsApp para receber conversas."}</p>
+              {!connected && <Link href="/app/conexao" className="btn-primary inline-flex mt-4 px-4 py-2 rounded-md text-sm"><Link2 className="size-4" /> Conectar WhatsApp</Link>}
+            </div>
           ) : filtered.map((c) => (
             <button key={c.id} onClick={() => open(c)} className={`w-full flex items-center gap-3 px-4 py-3 border-b border-secondary text-left hover:bg-bg-subtle transition ${active?.id === c.id ? "bg-bg-subtle" : ""}`}>
               <div className="size-10 rounded-full bg-brand-primary text-on-brand grid place-items-center text-sm font-semibold shrink-0">

@@ -1,8 +1,9 @@
 "use client"
 
 import { useEffect, useState, useCallback } from "react"
+import Link from "next/link"
 import { authFetch } from "@/contexts/auth-context"
-import { Plus, Loader2, X, GripVertical } from "lucide-react"
+import { Plus, Loader2, X, GripVertical, KanbanSquare, Link2 } from "lucide-react"
 
 type Lead = { id: string; name: string; phone: string | null; stage: string; value: number; note: string | null }
 
@@ -51,6 +52,18 @@ export default function FunilPage() {
         </div>
         <button onClick={() => setShowNew(true)} className="btn-primary text-sm px-4 py-2 rounded-md"><Plus className="size-4" /> Novo lead</button>
       </div>
+
+      {leads.length === 0 && (
+        <div className="max-w-content mx-auto rounded-xl border border-secondary bg-surface-bg p-10 text-center mb-6">
+          <div className="size-12 rounded-xl bg-brand-tertiary grid place-items-center mx-auto mb-4"><KanbanSquare className="size-6 text-brand-primary" /></div>
+          <h2 className="font-display font-semibold text-text-primary">Seu funil está vazio</h2>
+          <p className="text-sm text-text-secondary mt-1 max-w-md mx-auto">Conecte o WhatsApp para capturar leads automaticamente das conversas, ou adicione um lead manualmente.</p>
+          <div className="flex items-center justify-center gap-3 mt-5">
+            <Link href="/app/conexao" className="btn-primary inline-flex px-4 py-2 rounded-md text-sm"><Link2 className="size-4" /> Conectar WhatsApp</Link>
+            <button onClick={() => setShowNew(true)} className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-primary text-text-primary text-sm hover:bg-bg-hover"><Plus className="size-4" /> Novo lead</button>
+          </div>
+        </div>
+      )}
 
       <div className="flex gap-4 overflow-x-auto pb-4">
         {STAGES.map((s) => {

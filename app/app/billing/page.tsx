@@ -42,8 +42,9 @@ function BillingInner() {
     } catch { setNotice("Falha de conexão.") } finally { setPortalLoading(false) }
   }
 
-  const currentSlug = sub?.subscription?.plan_slug || "inicial"
-  const isPaid = currentSlug !== "inicial" && sub?.subscription?.status && ["active", "trialing"].includes(sub.subscription.status)
+  // admin é tratado como Enterprise; usuários pagos usam o plano resolvido; demais "inicial"
+  const currentSlug = sub?.is_admin ? "enterprise" : (sub?.plan?.slug || sub?.subscription?.plan_slug || "inicial")
+  const isPaid = !sub?.is_admin && currentSlug !== "inicial" && sub?.subscription?.status && ["active", "trialing"].includes(sub.subscription.status)
   const refundUntil = sub?.subscription?.refund_eligible_until
 
   return (
@@ -52,7 +53,7 @@ function BillingInner() {
         <div>
           <h1 className="font-display font-semibold text-2xl text-text-primary">Planos e cobrança</h1>
           <p className="text-sm text-text-tertiary mt-1">
-            {sub?.trial_active ? "Você está no teste gratuito com acesso ao nível Pro." : `Plano atual: ${sub?.plan?.name || "Inicial"}.`}
+            {sub?.is_admin ? "Conta de administrador — acesso Enterprise completo." : sub?.trial_active ? "Você está no teste gratuito com acesso ao nível Pro." : `Plano atual: ${sub?.plan?.name || "Inicial"}.`}
           </p>
         </div>
         {isPaid && (

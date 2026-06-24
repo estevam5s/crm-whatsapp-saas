@@ -69,54 +69,49 @@ function ConexaoInner() {
           )}
 
           <div className="mt-6 grid sm:grid-cols-2 gap-4">
-            <button onClick={() => setModal("qr")} className="rounded-xl border border-secondary bg-surface-bg p-6 text-left hover:border-brand-primary/30 hover:shadow-sm transition">
-              <div className="size-11 rounded-xl bg-brand-tertiary grid place-items-center mb-4"><QrCode className="size-5 text-brand-primary" /></div>
-              <h3 className="font-display font-semibold text-text-primary">Conectar com QR Code</h3>
-              <p className="text-sm text-text-secondary mt-1">Escaneie com o WhatsApp do celular — como o WhatsApp Web.</p>
-            </button>
-            <button onClick={() => setModal("cloud")} className="rounded-xl border border-secondary bg-surface-bg p-6 text-left hover:border-brand-primary/30 hover:shadow-sm transition">
+            <button onClick={() => setModal("cloud")} className="relative rounded-xl border border-brand-primary/40 bg-surface-bg p-6 text-left hover:shadow-sm transition">
+              <span className="absolute top-4 right-4 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-brand-tertiary text-brand-primary">Recomendado</span>
               <div className="size-11 rounded-xl bg-brand-tertiary grid place-items-center mb-4"><KeyRound className="size-5 text-brand-primary" /></div>
               <h3 className="font-display font-semibold text-text-primary">API oficial (Cloud API)</h3>
-              <p className="text-sm text-text-secondary mt-1">Conecte via WhatsApp Business Cloud API da Meta — recomendado para produção.</p>
+              <p className="text-sm text-text-secondary mt-1">Conecte seu número via WhatsApp Business Cloud API da Meta. Envia e recebe mensagens de verdade — ideal para produção.</p>
+            </button>
+            <button onClick={() => setModal("qr")} className="rounded-xl border border-secondary bg-surface-bg p-6 text-left hover:border-brand-primary/30 hover:shadow-sm transition">
+              <div className="size-11 rounded-xl bg-bg-subtle grid place-items-center mb-4"><QrCode className="size-5 text-text-tertiary" /></div>
+              <h3 className="font-display font-semibold text-text-primary">Conectar com QR Code</h3>
+              <p className="text-sm text-text-secondary mt-1">Pareamento estilo WhatsApp Web. Requer um conector dedicado sempre online (não serverless).</p>
             </button>
           </div>
         </>
       )}
 
-      {modal === "qr" && <QrModal onClose={() => setModal(null)} onDone={() => { setModal(null); load() }} />}
+      {modal === "qr" && <QrModal onClose={() => setModal(null)} onSwitch={() => setModal("cloud")} />}
       {modal === "cloud" && <CloudModal onClose={() => setModal(null)} onDone={() => { setModal(null); load() }} />}
     </div>
   )
 }
 
-function QrModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
-  const [qr, setQr] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    authFetch("/api/whatsapp/connection", { method: "POST", body: JSON.stringify({ channel: "qr", label: "Meu WhatsApp" }) })
-      .then((r) => r.json()).then((d) => { if (d.qr) setQr(d.qr); else setError(d.error || "Erro"); setLoading(false) })
-      .catch(() => { setError("Falha de conexão"); setLoading(false) })
-  }, [])
-
+function QrModal({ onClose, onSwitch }: { onClose: () => void; onSwitch: () => void }) {
   return (
     <div className="fixed inset-0 z-50 bg-black/40 grid place-items-center p-4" onClick={onClose}>
-      <div className="w-full max-w-md rounded-2xl border border-secondary bg-surface-bg p-8 text-center" onClick={(e) => e.stopPropagation()}>
-        <button onClick={onClose} className="absolute"><X className="size-5 text-text-tertiary" /></button>
+      <div className="relative w-full max-w-md rounded-2xl border border-secondary bg-surface-bg p-8 text-center" onClick={(e) => e.stopPropagation()}>
+        <button onClick={onClose} className="absolute top-4 right-4"><X className="size-5 text-text-tertiary" /></button>
         <div className="size-12 rounded-xl bg-brand-tertiary grid place-items-center mx-auto mb-4"><Smartphone className="size-6 text-brand-primary" /></div>
-        <h2 className="font-display font-semibold text-xl text-text-primary">Conecte seu WhatsApp</h2>
-        <p className="text-sm text-text-secondary mt-2">Escaneie o QR Code com o WhatsApp do celular.</p>
-        <div className="my-6 grid place-items-center">
-          {loading ? <div className="size-[260px] grid place-items-center"><Loader2 className="size-8 text-brand-primary animate-spin" /></div>
-            : error ? <p className="text-sm text-danger">{error}</p>
-            : qr && <img src={qr} alt="QR Code" className="size-[260px] rounded-xl border border-secondary" />}
+        <h2 className="font-display font-semibold text-xl text-text-primary">Conexão por QR Code</h2>
+        <p className="text-sm text-text-secondary mt-2">
+          O pareamento por QR (estilo WhatsApp Web) exige um conector que fique sempre online e não funciona
+          em hospedagem serverless — por isso o QR não é aceito pelo app do WhatsApp.
+        </p>
+        <div className="mt-5 rounded-xl border border-secondary bg-bg-faint p-4 text-left">
+          <p className="text-sm font-medium text-text-primary">Use a conexão oficial</p>
+          <p className="text-xs text-text-secondary mt-1">
+            A <strong>WhatsApp Cloud API</strong> da Meta conecta seu número de forma oficial, estável e em
+            conformidade — recomendada para produção. Envia e recebe mensagens de verdade.
+          </p>
         </div>
-        <p className="text-xs text-text-tertiary">Abra WhatsApp → Menu → Aparelhos conectados → Conectar aparelho</p>
-        <div className="mt-4 rounded-lg bg-bg-faint border border-secondary px-3 py-2 text-left">
-          <p className="text-[11px] text-text-tertiary">O pareamento por QR multi-dispositivo exige um conector dedicado. Para uso imediato em produção, use a <strong>API oficial (Cloud API)</strong>.</p>
-        </div>
-        <button onClick={onDone} className="btn-primary w-full py-2.5 rounded-md text-sm mt-5">Já escaneei</button>
+        <button onClick={onSwitch} className="btn-primary w-full py-2.5 rounded-md text-sm mt-5">
+          <KeyRound className="size-4" /> Conectar pela API oficial
+        </button>
+        <button onClick={onClose} className="w-full py-2 rounded-md text-sm mt-2 text-text-secondary hover:bg-bg-hover">Agora não</button>
       </div>
     </div>
   )
