@@ -2,22 +2,24 @@
 
 import { useEffect, useState, useCallback, Suspense } from "react"
 import { useSearchParams } from "next/navigation"
-import Link from "next/link"
 import { authFetch } from "@/contexts/auth-context"
-import { Smartphone, Loader2, CheckCircle2, Trash2, QrCode, KeyRound, X, Plug } from "lucide-react"
+import { Smartphone, Loader2, CheckCircle2, Trash2, QrCode, KeyRound, X, Plug, Zap, Server, RefreshCw } from "lucide-react"
 
 type Conn = { id: string; label: string; channel: string; phone: string | null; status: string; phone_number_id: string | null; connected_at: string | null }
+type ModalKind = null | "managed" | "own" | "cloud"
 
 function ConexaoInner() {
   const params = useSearchParams()
   const welcome = params.get("welcome")
   const [conns, setConns] = useState<Conn[]>([])
   const [loading, setLoading] = useState(true)
-  const [modal, setModal] = useState<null | "qr" | "cloud">(null)
+  const [managedAvailable, setManagedAvailable] = useState<boolean | null>(null)
+  const [modal, setModal] = useState<ModalKind>(null)
 
   const load = useCallback(async () => {
-    const r = await authFetch("/api/whatsapp/connection")
-    if (r.ok) setConns((await r.json()).connections || [])
+    const [rc, rg] = await Promise.all([authFetch("/api/whatsapp/connection"), authFetch("/api/whatsapp/gateway")])
+    if (rc.ok) setConns((await rc.json()).connections || [])
+    if (rg.ok) setManagedAvailable(!!(await rg.json()).managed)
     setLoading(false)
   }, [])
   useEffect(() => { load() }, [load])
@@ -38,7 +40,7 @@ function ConexaoInner() {
       {welcome && connected.length === 0 && (
         <div className="mt-5 rounded-xl border border-brand-primary/30 bg-brand-tertiary px-5 py-4">
           <p className="font-medium text-text-primary">Bem-vindo! 🎉 Falta só conectar o WhatsApp</p>
-          <p className="text-sm text-text-secondary mt-1">Escaneie o QR Code ou conecte via API oficial para começar a receber conversas.</p>
+          <p className="text-sm text-text-secondary mt-1">Escolha uma das três formas abaixo para começar a receber conversas.</p>
         </div>
       )}
 
@@ -46,18 +48,18 @@ function ConexaoInner() {
         <div className="grid place-items-center py-20"><Loader2 className="size-6 text-brand-primary animate-spin" /></div>
       ) : (
         <>
-          {connected.length > 0 && (
+          {conns.length > 0 && (
             <div className="mt-6 space-y-3">
               {conns.map((c) => (
                 <div key={c.id} className="rounded-xl border border-secondary bg-surface-bg p-5 flex items-center justify-between">
                   <div className="flex items-center gap-4">
-                    <div className={`size-11 rounded-xl grid place-items-center ${c.status === "connected" ? "bg-success-muted" : "bg-bg-subtle"}`}>
-                      <Smartphone className={`size-5 ${c.status === "connected" ? "text-success" : "text-text-tertiary"}`} />
+                    <div className={`size-11 rounded-xl grid place-items-center ${c.status === "connected" ? "bg-success-muted" : "bg-warning/10"}`}>
+                      <Smartphone className={`size-5 ${c.status === "connected" ? "text-success" : "text-warning"}`} />
                     </div>
                     <div>
                       <p className="font-medium text-text-primary flex items-center gap-2">{c.label}
                         {c.status === "connected" && <span className="text-xs px-2 py-0.5 rounded-full bg-success-muted text-success">conectado</span>}
-                        {c.status === "pending" && <span className="text-xs px-2 py-0.5 rounded-full bg-warning/15 text-warning">aguardando</span>}
+                        {c.status === "pending" && <span className="text-xs px-2 py-0.5 rounded-full bg-warning/15 text-warning">aguardando leitura</span>}
                       </p>
                       <p className="text-sm text-text-tertiary">{c.phone || c.phone_number_id || "—"} · {c.channel === "cloud_api" ? "API oficial" : "QR Code"}</p>
                     </div>
@@ -68,53 +70,76 @@ function ConexaoInner() {
             </div>
           )}
 
-          <div className="mt-6 grid sm:grid-cols-2 gap-4">
-            <button onClick={() => setModal("cloud")} className="relative rounded-xl border border-brand-primary/40 bg-surface-bg p-6 text-left hover:shadow-sm transition">
+          <div className="mt-6 grid sm:grid-cols-3 gap-4">
+            {/* 1 — Cloud API oficial */}
+            <button onClick={() => setModal("cloud")} className="relative rounded-xl border border-brand-primary/40 bg-surface-bg p-6 text-left hover:shadow-sm transition flex flex-col">
               <span className="absolute top-4 right-4 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-brand-tertiary text-brand-primary">Recomendado</span>
               <div className="size-11 rounded-xl bg-brand-tertiary grid place-items-center mb-4"><KeyRound className="size-5 text-brand-primary" /></div>
               <h3 className="font-display font-semibold text-text-primary">API oficial (Cloud API)</h3>
-              <p className="text-sm text-text-secondary mt-1">Conecte seu número via WhatsApp Business Cloud API da Meta. Envia e recebe mensagens de verdade — ideal para produção.</p>
+              <p className="text-sm text-text-secondary mt-1 flex-1">Conecte seu número via WhatsApp Business Cloud API da Meta. Estável e oficial — ideal para produção.</p>
             </button>
-            <button onClick={() => setModal("qr")} className="rounded-xl border border-secondary bg-surface-bg p-6 text-left hover:border-brand-primary/30 hover:shadow-sm transition">
-              <div className="size-11 rounded-xl bg-bg-subtle grid place-items-center mb-4"><QrCode className="size-5 text-text-tertiary" /></div>
-              <h3 className="font-display font-semibold text-text-primary">Conectar com QR Code</h3>
-              <p className="text-sm text-text-secondary mt-1">Pareamento estilo WhatsApp Web. Requer um conector dedicado sempre online (não serverless).</p>
+
+            {/* 2 — QR rápida (gerenciada) */}
+            <button onClick={() => setModal("managed")} className="relative rounded-xl border border-secondary bg-surface-bg p-6 text-left hover:border-brand-primary/30 hover:shadow-sm transition flex flex-col">
+              <span className="absolute top-4 right-4 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-success-muted text-success">Mais fácil</span>
+              <div className="size-11 rounded-xl bg-brand-tertiary grid place-items-center mb-4"><Zap className="size-5 text-brand-primary" /></div>
+              <h3 className="font-display font-semibold text-text-primary">QR Code (conexão rápida)</h3>
+              <p className="text-sm text-text-secondary mt-1 flex-1">Escaneie um QR Code estilo WhatsApp Web. Sem configuração — a plataforma cuida do servidor.</p>
+              {managedAvailable === false && <span className="mt-2 text-[11px] text-warning">Requer configuração do administrador</span>}
+            </button>
+
+            {/* 3 — QR Evolution própria */}
+            <button onClick={() => setModal("own")} className="rounded-xl border border-secondary bg-surface-bg p-6 text-left hover:border-brand-primary/30 hover:shadow-sm transition flex flex-col">
+              <div className="size-11 rounded-xl bg-bg-subtle grid place-items-center mb-4"><Server className="size-5 text-text-tertiary" /></div>
+              <h3 className="font-display font-semibold text-text-primary">QR Code (Evolution própria)</h3>
+              <p className="text-sm text-text-secondary mt-1 flex-1">Já tem uma instância Evolution API? Informe a URL e a key para parear seu número por QR.</p>
             </button>
           </div>
+
+          <p className="mt-4 text-xs text-text-tertiary">
+            As três opções enviam e recebem mensagens de verdade. A <strong>conexão rápida</strong> e a <strong>Evolution própria</strong> usam o gateway Evolution API (QR estilo WhatsApp Web); a <strong>API oficial</strong> usa a Cloud API da Meta.
+          </p>
         </>
       )}
 
-      {modal === "qr" && <QrModal onClose={() => setModal(null)} onSwitch={() => setModal("cloud")} onDone={() => { setModal(null); load() }} />}
+      {(modal === "managed" || modal === "own") && (
+        <QrModal mode={modal} onClose={() => setModal(null)} onDone={() => { setModal(null); load() }} />
+      )}
       {modal === "cloud" && <CloudModal onClose={() => setModal(null)} onDone={() => { setModal(null); load() }} />}
     </div>
   )
 }
 
-function QrModal({ onClose, onSwitch, onDone }: { onClose: () => void; onSwitch: () => void; onDone: () => void }) {
-  const [step, setStep] = useState<"form" | "qr">("form")
+function QrModal({ mode, onClose, onDone }: { mode: "managed" | "own"; onClose: () => void; onDone: () => void }) {
+  // managed → começa direto na geração; own → pede URL/key primeiro
+  const [step, setStep] = useState<"form" | "loading" | "qr" | "done">(mode === "managed" ? "loading" : "form")
   const [url, setUrl] = useState(""); const [key, setKey] = useState("")
   const [qr, setQr] = useState<string | null>(null)
   const [connId, setConnId] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [connected, setConnected] = useState(false)
 
-  async function start() {
-    setError(null); setLoading(true)
-    const r = await authFetch("/api/whatsapp/connection", { method: "POST", body: JSON.stringify({ channel: "qr", label: "Meu WhatsApp", evolution_url: url || undefined, evolution_key: key || undefined }) })
-    const d = await r.json(); setLoading(false)
-    if (!r.ok || !d.qr) { setError(d.error || "Não foi possível gerar o QR Code."); return }
+  const start = useCallback(async (u?: string, k?: string) => {
+    setError(null); setStep("loading")
+    const r = await authFetch("/api/whatsapp/connection", {
+      method: "POST",
+      body: JSON.stringify({ channel: "qr", mode, label: mode === "managed" ? "WhatsApp (conexão rápida)" : "Meu WhatsApp", evolution_url: u, evolution_key: k }),
+    })
+    const d = await r.json()
+    if (!r.ok || !d.qr) { setError(d.error || "Não foi possível gerar o QR Code."); setStep(mode === "managed" ? "loading" : "form"); return }
     setQr(d.qr); setConnId(d.connection?.id || null); setStep("qr")
-  }
+  }, [mode])
 
-  // poll de status enquanto exibe o QR
+  // managed: dispara automaticamente ao abrir
+  useEffect(() => { if (mode === "managed") start() }, [mode, start])
+
+  // poll de status enquanto exibe o QR (a Evolution rotaciona o QR ~a cada 20s)
   useEffect(() => {
     if (step !== "qr" || !connId) return
     const t = setInterval(async () => {
       const r = await authFetch(`/api/whatsapp/qr-status?id=${connId}`)
       if (r.ok) {
         const d = await r.json()
-        if (d.status === "connected") { setConnected(true); clearInterval(t); setTimeout(onDone, 1200) }
+        if (d.status === "connected") { setStep("done"); clearInterval(t); setTimeout(onDone, 1400) }
         else if (d.qr) setQr(d.qr)
       }
     }, 3500)
@@ -128,12 +153,9 @@ function QrModal({ onClose, onSwitch, onDone }: { onClose: () => void; onSwitch:
         <div className="size-12 rounded-xl bg-brand-tertiary grid place-items-center mx-auto mb-4"><Smartphone className="size-6 text-brand-primary" /></div>
         <h2 className="font-display font-semibold text-xl text-text-primary">Conecte seu WhatsApp</h2>
 
-        {step === "form" ? (
+        {step === "form" && (
           <>
-            <p className="text-sm text-text-secondary mt-2">
-              O QR Code real do WhatsApp é gerado pela sua instância <strong>Evolution API</strong> (gateway
-              open-source). Informe a URL e a API key da instância.
-            </p>
+            <p className="text-sm text-text-secondary mt-2">Informe os dados da sua instância <strong>Evolution API</strong> para gerar o QR Code.</p>
             {error && <p className="mt-4 text-sm text-danger bg-danger-muted border border-danger/20 rounded-md px-3 py-2">{error}</p>}
             <div className="mt-4 space-y-3 text-left">
               <label className="block"><span className="text-xs text-text-secondary mb-1.5 block">URL da Evolution API</span>
@@ -141,28 +163,50 @@ function QrModal({ onClose, onSwitch, onDone }: { onClose: () => void; onSwitch:
               <label className="block"><span className="text-xs text-text-secondary mb-1.5 block">API key</span>
                 <input value={key} onChange={(e) => setKey(e.target.value)} type="password" placeholder="sua-api-key" className="inp" /></label>
             </div>
-            <button onClick={start} disabled={loading} className="btn-primary w-full py-2.5 rounded-md text-sm mt-5 disabled:opacity-50">
-              {loading ? <Loader2 className="size-4 animate-spin" /> : <QrCode className="size-4" />} Gerar QR Code
+            <button onClick={() => start(url, key)} disabled={!url || !key} className="btn-primary w-full py-2.5 rounded-md text-sm mt-5 disabled:opacity-50">
+              <QrCode className="size-4" /> Gerar QR Code
             </button>
-            <div className="mt-3 rounded-lg bg-bg-faint border border-secondary px-3 py-2 text-left">
-              <p className="text-[11px] text-text-tertiary">Não tem uma Evolution API? Use a <button onClick={onSwitch} className="text-brand-primary font-medium hover:underline">conexão oficial (Cloud API)</button> da Meta — funciona sem gateway externo.</p>
-            </div>
           </>
-        ) : connected ? (
-          <div className="py-8">
-            <div className="size-14 rounded-full bg-success-muted grid place-items-center mx-auto mb-3"><CheckCircle2 className="size-7 text-success" /></div>
-            <p className="font-medium text-text-primary">WhatsApp conectado! 🎉</p>
+        )}
+
+        {step === "loading" && (
+          <div className="py-10">
+            {error ? (
+              <>
+                <p className="text-sm text-danger bg-danger-muted border border-danger/20 rounded-md px-3 py-2 text-left">{error}</p>
+                <button onClick={() => start()} className="btn-primary w-full py-2.5 rounded-md text-sm mt-4"><RefreshCw className="size-4" /> Tentar novamente</button>
+              </>
+            ) : (
+              <>
+                <Loader2 className="size-8 text-brand-primary animate-spin mx-auto" />
+                <p className="text-sm text-text-secondary mt-4">Gerando QR Code seguro…</p>
+              </>
+            )}
           </div>
-        ) : (
+        )}
+
+        {step === "qr" && (
           <>
             <p className="text-sm text-text-secondary mt-2">Escaneie o QR Code com o WhatsApp do celular.</p>
             <div className="my-5 grid place-items-center">
               {qr ? <img src={qr} alt="QR Code do WhatsApp" className="size-[250px] rounded-xl border border-secondary" />
                 : <div className="size-[250px] grid place-items-center"><Loader2 className="size-8 text-brand-primary animate-spin" /></div>}
             </div>
-            <p className="text-xs text-text-tertiary">Abra WhatsApp → Menu → <strong>Aparelhos conectados</strong> → Conectar aparelho</p>
-            <div className="mt-3 flex items-center justify-center gap-2 text-xs text-text-tertiary"><Loader2 className="size-3 animate-spin" /> Aguardando leitura…</div>
+            <ol className="text-xs text-text-tertiary text-left space-y-1 max-w-[260px] mx-auto">
+              <li>1. Abra o WhatsApp no celular</li>
+              <li>2. Toque em <strong>Menu (⋮)</strong> → <strong>Aparelhos conectados</strong></li>
+              <li>3. Toque em <strong>Conectar aparelho</strong> e aponte para a tela</li>
+            </ol>
+            <div className="mt-4 flex items-center justify-center gap-2 text-xs text-text-tertiary"><Loader2 className="size-3 animate-spin" /> Aguardando leitura… (o QR atualiza sozinho)</div>
           </>
+        )}
+
+        {step === "done" && (
+          <div className="py-10">
+            <div className="size-14 rounded-full bg-success-muted grid place-items-center mx-auto mb-3"><CheckCircle2 className="size-7 text-success" /></div>
+            <p className="font-medium text-text-primary">WhatsApp conectado! 🎉</p>
+            <p className="text-sm text-text-secondary mt-1">Suas conversas vão aparecer na caixa de entrada.</p>
+          </div>
         )}
       </div>
     </div>

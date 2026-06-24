@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase"
 import { getUserFromRequest, getAccessForUser, siteUrl } from "@/lib/saas"
 import { resolveCreds, checkCreds } from "@/lib/whatsapp"
-import { envEvolution, createInstance, EvoCreds } from "@/lib/evolution"
+import { envEvolution, createInstance, logoutInstance, EvoCreds } from "@/lib/evolution"
 
 export const dynamic = "force-dynamic"
 
@@ -52,14 +52,25 @@ export async function POST(req: Request) {
   }
 
   // canal QR — via gateway Evolution API (QR real do WhatsApp)
-  const evo: EvoCreds | null = (body.evolution_url && body.evolution_key)
-    ? { url: String(body.evolution_url).replace(/\/+$/, ""), key: String(body.evolution_key) }
-    : envEvolution()
-  if (!evo) {
-    return NextResponse.json({
-      error: "Para conectar por QR Code, informe a URL e a API key da sua instância Evolution API.",
-      code: "NO_GATEWAY",
-    }, { status: 400 })
+  // mode = "managed" (Evolution da plataforma, via env) | "own" (instância do usuário)
+  const mode = body.mode === "own" ? "own" : "managed"
+  let evo: EvoCreds | null
+  if (mode === "own") {
+    if (!body.evolution_url || !body.evolution_key) {
+      return NextResponse.json({
+        error: "Informe a URL e a API key da sua instância Evolution API.",
+        code: "NO_GATEWAY",
+      }, { status: 400 })
+    }
+    evo = { url: String(body.evolution_url).replace(/\/+$/, ""), key: String(body.evolution_key) }
+  } else {
+    evo = envEvolution()
+    if (!evo) {
+      return NextResponse.json({
+        error: "A conexão rápida ainda não foi habilitada nesta plataforma. Use a API oficial (Cloud API) ou conecte sua própria Evolution API.",
+        code: "NO_MANAGED",
+      }, { status: 400 })
+    }
   }
 
   const instanceName = `zf_${user.id.slice(0, 8)}_${Date.now().toString(36)}`
@@ -75,20 +86,26 @@ export async function POST(req: Request) {
   }
 
   const { data, error } = await db.from("wa_connections").insert({
-    user_id: user.id, label: body.label || "Meu WhatsApp", channel: "qr",
+    user_id: user.id, label: body.label || (mode === "managed" ? "WhatsApp (conexão rápida)" : "Meu WhatsApp"), channel: "qr",
     status: "pending", qr_token: instanceName,
-    session: { provider: "evolution", url: evo.url, key: evo.key, instance: instanceName },
+    session: { provider: "evolution", mode, url: evo.url, key: evo.key, instance: instanceName },
   }).select("id,label,channel,status").single()
   if (error) return NextResponse.json({ error: error.message }, { status: 400 })
   return NextResponse.json({ connection: data, qr: result.qr, instance: instanceName })
 }
 
-// DELETE — remove conexão
+// DELETE — remove conexão (e desconecta a instância Evolution, se houver)
 export async function DELETE(req: Request) {
   const user = await getUserFromRequest(req)
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 })
   const id = new URL(req.url).searchParams.get("id")
   if (!id) return NextResponse.json({ error: "id obrigatório" }, { status: 400 })
-  await createAdminClient().from("wa_connections").delete().eq("id", id).eq("user_id", user.id)
+  const db = createAdminClient()
+  const { data: conn } = await db.from("wa_connections").select("session").eq("id", id).eq("user_id", user.id).maybeSingle()
+  const s: any = conn?.session || {}
+  if (s.provider === "evolution" && s.url && s.key && s.instance) {
+    try { await logoutInstance({ url: s.url, key: s.key }, s.instance) } catch { /* noop */ }
+  }
+  await db.from("wa_connections").delete().eq("id", id).eq("user_id", user.id)
   return NextResponse.json({ ok: true })
 }
