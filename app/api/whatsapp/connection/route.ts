@@ -6,7 +6,6 @@ import { envEvolution, createInstance, logoutInstance, EvoCreds } from "@/lib/ev
 
 export const dynamic = "force-dynamic"
 
-// GET — lista conexões do usuário
 export async function GET(req: Request) {
   const user = await getUserFromRequest(req)
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 })
@@ -15,7 +14,6 @@ export async function GET(req: Request) {
   return NextResponse.json({ connections: data || [] })
 }
 
-// POST — cria conexão. body.channel = cloud_api | qr
 export async function POST(req: Request) {
   const user = await getUserFromRequest(req)
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 })
@@ -23,13 +21,10 @@ export async function POST(req: Request) {
   const limits: any = acc.limits || {}
   const db = createAdminClient()
 
-  // gating: nº de números de WhatsApp
   const max = limits.wa_numbers ?? 1
   if (max !== -1) {
     const { count } = await db.from("wa_connections").select("id", { count: "exact", head: true }).eq("user_id", user.id)
-    if ((count || 0) >= max) {
-      return NextResponse.json({ error: `Limite de números do plano atingido (${max}). Faça upgrade.`, code: "LIMIT" }, { status: 402 })
-    }
+    if ((count || 0) >= max) return NextResponse.json({ error: `Limite de números do plano atingido (${max}). Faça upgrade.`, code: "LIMIT" }, { status: 402 })
   }
 
   const body = await req.json().catch(() => ({}))
@@ -51,39 +46,18 @@ export async function POST(req: Request) {
     return NextResponse.json({ connection: data, message: "WhatsApp conectado via API oficial." })
   }
 
-  // canal QR — via gateway Evolution API (QR real do WhatsApp)
-  // mode = "managed" (Evolution da plataforma, via env) | "own" (instância do usuário)
-  const mode = body.mode === "own" ? "own" : "managed"
-  let evo: EvoCreds | null
-  if (mode === "own") {
-    if (!body.evolution_url || !body.evolution_key) {
-      return NextResponse.json({
-        error: "Informe a URL e a API key da sua instância Evolution API.",
-        code: "NO_GATEWAY",
-      }, { status: 400 })
-    }
-    evo = { url: String(body.evolution_url).replace(/\/+$/, ""), key: String(body.evolution_key) }
-  } else {
-    evo = envEvolution()
-    if (!evo) {
-      return NextResponse.json({
-        error: "A conexão rápida ainda não foi habilitada nesta plataforma. Use a API oficial (Cloud API) ou conecte sua própria Evolution API.",
-        code: "NO_MANAGED",
-      }, { status: 400 })
-    }
-  }
+  // canal QR — SEMPRE via a Evolution API gerenciada pelo admin (env). O usuário nunca
+  // informa URL/key: ele só escaneia o QR. As credenciais são do administrador da plataforma.
+  const mode = "managed"
+  const evo: EvoCreds | null = envEvolution()
+  if (!evo) return NextResponse.json({ error: "A conexão por QR Code ainda não foi habilitada pelo administrador da plataforma. Use a API oficial (Cloud API) por enquanto.", code: "NO_MANAGED" }, { status: 400 })
 
-  const instanceName = `zf_${user.id.slice(0, 8)}_${Date.now().toString(36)}`
+  const instanceName = `zl_${user.id.slice(0, 8)}_${Date.now().toString(36)}`
   const webhookUrl = `${siteUrl()}/api/whatsapp/webhook`
   let result: any
-  try {
-    result = await createInstance(evo, instanceName, webhookUrl)
-  } catch (e: any) {
-    return NextResponse.json({ error: `Não foi possível acessar a Evolution API (${e.message}). Verifique a URL.`, code: "GATEWAY_ERROR" }, { status: 400 })
-  }
-  if (!result.ok || !result.qr) {
-    return NextResponse.json({ error: result.error || "Não foi possível gerar o QR Code. Verifique a URL/key da Evolution.", code: "GATEWAY_ERROR" }, { status: 400 })
-  }
+  try { result = await createInstance(evo, instanceName, webhookUrl) }
+  catch (e: any) { return NextResponse.json({ error: `Não foi possível acessar a Evolution API (${e.message}). Verifique a URL.`, code: "GATEWAY_ERROR" }, { status: 400 }) }
+  if (!result.ok || !result.qr) return NextResponse.json({ error: result.error || "Não foi possível gerar o QR Code. Verifique a URL/key da Evolution.", code: "GATEWAY_ERROR" }, { status: 400 })
 
   const { data, error } = await db.from("wa_connections").insert({
     user_id: user.id, label: body.label || (mode === "managed" ? "WhatsApp (conexão rápida)" : "Meu WhatsApp"), channel: "qr",
@@ -94,7 +68,6 @@ export async function POST(req: Request) {
   return NextResponse.json({ connection: data, qr: result.qr, instance: instanceName })
 }
 
-// DELETE — remove conexão (e desconecta a instância Evolution, se houver)
 export async function DELETE(req: Request) {
   const user = await getUserFromRequest(req)
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 })

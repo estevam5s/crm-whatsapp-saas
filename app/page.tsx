@@ -7,6 +7,7 @@ import {
   Smartphone, Star, ChevronDown, AlertTriangle,
 } from "lucide-react"
 import { HomePricing } from "@/components/home-pricing"
+import { ScrollFX } from "@/components/landing/scroll-fx"
 
 const PROBLEMS = [
   "Conversas importantes se perdem no meio de centenas de chats",
@@ -93,6 +94,7 @@ function FaqItem({ q, a }: { q: string; a: string }) {
 export default function Home() {
   return (
     <main className="bg-brand-tertiary min-h-screen">
+      <ScrollFX />
       <Nav />
 
       {/* Hero */}

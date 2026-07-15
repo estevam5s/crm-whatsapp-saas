@@ -1,4 +1,5 @@
 import "./globals.css"
+import ChatWidgetMount from "@/components/ChatWidgetMount";
 import { Funnel_Display, Montserrat, Inter } from "next/font/google"
 import type React from "react"
 import { AuthProvider } from "@/contexts/auth-context"
@@ -19,7 +20,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="pt-BR" className={`${display.variable} ${body.variable} ${ui.variable}`}>
       <body className="font-body antialiased">
         <AuthProvider>{children}</AuthProvider>
-      </body>
+      <ChatWidgetMount appName="ZapFunil" accent="#10b981" /></body>
     </html>
   )
 }

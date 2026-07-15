@@ -32,3 +32,6 @@ supabase.txt
 
 # typescript
 *.tsbuildinfo
+
+SECURITY-REPORT.md
+security-report.json
