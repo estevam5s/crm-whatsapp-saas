@@ -8,6 +8,7 @@ import {
 } from "lucide-react"
 import { HomePricing } from "@/components/home-pricing"
 import { ScrollFX } from "@/components/landing/scroll-fx"
+import { FeedbackWidget } from "@/components/feedback-widget"
 
 const PROBLEMS = [
   "Conversas importantes se perdem no meio de centenas de chats",
@@ -98,11 +99,13 @@ export default function Home() {
       <Nav />
 
       {/* Hero */}
-      <section className="pt-8 pb-12 lg:pt-12 lg:pb-20 bg-gradient-to-b from-brand-tertiary/60 to-transparent">
-        <div className="max-w-content mx-auto px-4 lg:px-6">
+      <section className="relative overflow-hidden pt-8 pb-12 lg:pt-12 lg:pb-20 bg-gradient-to-b from-brand-tertiary/60 to-transparent">
+        <div className="pointer-events-none absolute -top-32 left-[6%] h-80 w-[520px] rounded-full bg-emerald-400/20 blur-[130px]" />
+        <div className="pointer-events-none absolute -top-16 right-[4%] h-72 w-[440px] rounded-full bg-teal-400/15 blur-[120px]" />
+        <div className="relative z-10 max-w-content mx-auto px-4 lg:px-6">
           <div className="lg:flex lg:items-start lg:gap-16">
             <div className="lg:flex-1 lg:pt-6">
-              <div className="inline-flex items-center gap-2 bg-brand-tertiary border border-brand-primary/20 rounded-full px-3 py-1 mb-5">
+              <div className="inline-flex items-center gap-2 rounded-full border border-brand-primary/20 bg-white/70 px-3 py-1 mb-5 shadow-sm backdrop-blur dark:bg-white/5">
                 <span className="text-xs font-medium text-brand-primary">CRM de WhatsApp para equipes de vendas</span>
               </div>
               <h1 className="font-display font-semibold text-text-primary text-[40px] sm:text-[44px] leading-[1.12] tracking-[-0.02em]">
@@ -257,14 +260,40 @@ export default function Home() {
       </section>
 
       <footer className="border-t border-secondary bg-surface-bg">
-        <div className="max-w-content mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-start justify-between gap-6">
-          <div>
+        <div className="max-w-content mx-auto px-4 sm:px-6 py-10 flex flex-col gap-8 sm:flex-row sm:items-start sm:justify-between">
+          <div className="max-w-xs">
             <Link href="/" className="font-body font-semibold text-text-primary">ZapFunil</Link>
-            <p className="text-text-tertiary text-sm mt-2 max-w-xs">CRM de WhatsApp para transformar conversas em vendas. Não substitui o atendimento humano.</p>
+            <p className="text-text-tertiary text-sm mt-2">CRM de WhatsApp para transformar conversas em vendas. Não substitui o atendimento humano.</p>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-500">🔒 SSL Secured</span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-brand-primary/30 bg-brand-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-brand-primary">🛡️ LGPD Compliant</span>
+            </div>
           </div>
-          <Link href="/login" className="text-sm text-text-secondary hover:text-text-primary font-medium">Entrar no painel →</Link>
+          <div className="flex flex-wrap gap-x-12 gap-y-6">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-text-tertiary">Produto</p>
+              <ul className="mt-3 space-y-2 text-sm text-text-secondary">
+                <li><a href="#recursos" className="hover:text-text-primary">Recursos</a></li>
+                <li><a href="#como" className="hover:text-text-primary">Como funciona</a></li>
+                <li><Link href="/login" className="hover:text-text-primary">Entrar</Link></li>
+              </ul>
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-text-tertiary">Legal</p>
+              <ul className="mt-3 space-y-2 text-sm text-text-secondary">
+                <li><Link href="/legal/termos" className="hover:text-text-primary">Termos de Uso</Link></li>
+                <li><Link href="/legal/privacidade" className="hover:text-text-primary">Política de Privacidade</Link></li>
+                <li><Link href="/legal/cookies" className="hover:text-text-primary">Política de Cookies</Link></li>
+                <li><Link href="/legal/lgpd" className="hover:text-text-primary">LGPD</Link></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div className="border-t border-secondary">
+          <div className="max-w-content mx-auto px-4 sm:px-6 py-5 text-xs text-text-tertiary">© {new Date().getFullYear()} ZapFunil. Todos os direitos reservados. · Em conformidade com a LGPD.</div>
         </div>
       </footer>
+      <FeedbackWidget />
     </main>
   )
 }
