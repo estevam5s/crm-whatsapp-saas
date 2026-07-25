@@ -10,9 +10,9 @@ const csp = [
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   "style-src 'self' 'unsafe-inline'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com",
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://saas-chat.ucpvkj.easypanel.host",
-  "frame-src 'self' https://js.stripe.com https://hooks.stripe.com",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://saas-chatwoot.ucpvkj.easypanel.host",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://saas-chat.ucpvkj.easypanel.host https://saas-chatwoot.ucpvkj.easypanel.host wss://saas-chatwoot.ucpvkj.easypanel.host",
+  "frame-src 'self' https://js.stripe.com https://hooks.stripe.com https://saas-chatwoot.ucpvkj.easypanel.host",
   "upgrade-insecure-requests",
 ].join("; ");
 

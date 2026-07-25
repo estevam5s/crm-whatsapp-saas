@@ -1,5 +1,5 @@
 import "./globals.css"
-import ChatWidgetMount from "@/components/ChatWidgetMount";
+import ChatwootLoader from './ChatwootLoader'
 import { CookieConsent } from "@/components/cookie-consent";
 import { Funnel_Display, Montserrat, Inter } from "next/font/google"
 import type React from "react"
@@ -43,7 +43,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       {css && <head><style dangerouslySetInnerHTML={{ __html: css }} /></head>}
       <body className="font-body antialiased">
         <AuthProvider>{children}</AuthProvider>
-      <ChatWidgetMount appName="ZapFunil" accent="#10b981" /><CookieConsent /></body>
+      <ChatwootLoader /><CookieConsent /></body>
     </html>
   )
 }
